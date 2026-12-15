@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-usa-doe
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.usadoeprocurementcompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-usa-doe")
+  (:iri-base "https://itonami.cloud/ns/usa-doe-procurement-compliance#")
+
+  (class :usa-doe-procurement-compliance/RegulationCitation
+    (:extends [:kotoba/Resource])
+    (:implements [:usa-doe-procurement-compliance/DomainGovernedArtifact])
+    (:primary-key :usa-doe-procurement-compliance/entityId)
+    (:required [:usa-doe-procurement-compliance/entityId :usa-doe-procurement-compliance/cfrTitle :usa-doe-procurement-compliance/cfrChapter :usa-doe-procurement-compliance/cfrPart :usa-doe-procurement-compliance/regulationName :usa-doe-procurement-compliance/ecfrUrl :usa-doe-procurement-compliance/verificationDate])
+    (:invariant "every RegulationCitation must have isVerified = true AND verificationDate is not null before being linked to a ComplianceObligation")
+    (:meaning "Invariant guard ensuring every regulation citation has a verified eCFR URL and a non-null verification date before it can be referenced in a"))
+
+  (class :usa-doe-procurement-compliance/ContractorRegistration
+    (:extends [:kotoba/Resource])
+    (:implements [:usa-doe-procurement-compliance/DomainGovernedArtifact])
+    (:primary-key :usa-doe-procurement-compliance/entityId)
+    (:required [:usa-doe-procurement-compliance/entityId :usa-doe-procurement-compliance/uniqueEntityId :usa-doe-procurement-compliance/registrationStatus :usa-doe-procurement-compliance/registrationDate :usa-doe-procurement-compliance/expirationDate :usa-doe-procurement-compliance/samSubpart411Compliant :usa-doe-procurement-compliance/dearCompliant])
+    (:invariant "a ContractorRegistration with registrationStatus = 'active' must have samSubpart411Compliant = true AND expirationDate > now()")
+    (:meaning "State machine governing contractor registration transitions from pending to active to expired, with SAM subpart 4.11 compliance as a precond"))
+
+  (class :usa-doe-procurement-compliance/EnergySecurityClause
+    (:extends [:kotoba/Resource])
+    (:implements [:usa-doe-procurement-compliance/DomainGovernedArtifact])
+    (:primary-key :usa-doe-procurement-compliance/entityId)
+    (:required [:usa-doe-procurement-compliance/entityId :usa-doe-procurement-compliance/clauseCode :usa-doe-procurement-compliance/sourcePart :usa-doe-procurement-compliance/securityLevel :usa-doe-procurement-compliance/appliesToContractType :usa-doe-procurement-compliance/isMandatory])
+    (:invariant "if EnergySecurityClause.sourcePart is in ['707','824','851'] then isMandatory = true unless a linked ComplianceObligation has status = 'waiv")
+    (:meaning "Classification rule ensuring that clauses sourced from 10 CFR parts 707, 824, or 851 are automatically flagged as mandatory unless explicitl"))
+
+  (class :usa-doe-procurement-compliance/ComplianceObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:usa-doe-procurement-compliance/DomainGovernedArtifact])
+    (:primary-key :usa-doe-procurement-compliance/entityId)
+    (:required [:usa-doe-procurement-compliance/entityId :usa-doe-procurement-compliance/obligationDescription :usa-doe-procurement-compliance/deadline :usa-doe-procurement-compliance/status :usa-doe-procurement-compliance/severity :usa-doe-procurement-compliance/isOverdue])
+    (:invariant "no RegulationCitation in this leaf may share a cfrTitle + cfrPart combination with any RegulationCitation in the parent coordinator (cloud-i")
+    (:meaning "Guard preventing duplicate statute entries between the DOE agency-level leaf and the parent USA country coordinator catalog."))
+
+  (class :usa-doe-procurement-compliance/CitationVerification
+    (:extends [:kotoba/Resource])
+    (:implements [:usa-doe-procurement-compliance/DomainGovernedArtifact])
+    (:primary-key :usa-doe-procurement-compliance/entityId)
+    (:required [:usa-doe-procurement-compliance/entityId :usa-doe-procurement-compliance/verificationTimestamp :usa-doe-procurement-compliance/ecfrVersionerResponse :usa-doe-procurement-compliance/matchStatus :usa-doe-procurement-compliance/verifiedBy])
+    (:invariant "a RegulationCitation linked to a new ComplianceObligation must have a CitationVerification with verificationTimestamp within the last 90 day")
+    (:meaning "Freshness policy requiring that citation verifications older than 90 days be re-verified before their citations can be used in new complianc"))
+
+  (class :usa-doe-procurement-compliance/CountryCoordinatorLink
+    (:extends [:kotoba/Resource])
+    (:implements [:usa-doe-procurement-compliance/DomainGovernedArtifact])
+    (:primary-key :usa-doe-procurement-compliance/entityId)
+    (:required [:usa-doe-procurement-compliance/entityId :usa-doe-procurement-compliance/coordinatorSlug :usa-doe-procurement-compliance/iso3166Code :usa-doe-procurement-compliance/compositionStatus :usa-doe-procurement-compliance/lastSynced])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A reference to the parent country coordinator (cloud-itonami-iso3166-usa) for government-wide U.S. statutes not duplicated at the agency level."))
+
+  (relation :usa-doe-procurement-compliance/regulationCitesObligation
+    (:from :usa-doe-procurement-compliance/RegulationCitation)
+    (:to :usa-doe-procurement-compliance/ComplianceObligation)
+    (:foreign-key :usa-doe-procurement-compliance/entityId))
+
+  (relation :usa-doe-procurement-compliance/contractorSubjectToObligation
+    (:from :usa-doe-procurement-compliance/ContractorRegistration)
+    (:to :usa-doe-procurement-compliance/ComplianceObligation)
+    (:foreign-key :usa-doe-procurement-compliance/entityId))
+
+  (relation :usa-doe-procurement-compliance/securityClauseDerivedFromCitation
+    (:from :usa-doe-procurement-compliance/EnergySecurityClause)
+    (:to :usa-doe-procurement-compliance/RegulationCitation)
+    (:foreign-key :usa-doe-procurement-compliance/entityId))
+
+  (relation :usa-doe-procurement-compliance/citationVerifiedBy
+    (:from :usa-doe-procurement-compliance/RegulationCitation)
+    (:to :usa-doe-procurement-compliance/CitationVerification)
+    (:foreign-key :usa-doe-procurement-compliance/entityId))
+
+  (relation :usa-doe-procurement-compliance/coordinatorComposesWithLeaf
+    (:from :usa-doe-procurement-compliance/CountryCoordinatorLink)
+    (:to :usa-doe-procurement-compliance/RegulationCitation)
+    (:foreign-key :usa-doe-procurement-compliance/entityId))
+
+  (action :usa-doe-procurement-compliance/verify-citation-against-ecfr
+    (:target :usa-doe-procurement-compliance/RegulationCitation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Triggers an automated check of a regulation citation against the official eCFR versioner API and records the result as a CitationVerification event."))
+
+  (action :usa-doe-procurement-compliance/register-contractor-uei
+    (:target :usa-doe-procurement-compliance/ContractorRegistration)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates or updates a contractor registration record with a SAM.gov Unique Entity ID and evaluates initial compliance flags."))
+
+  (action :usa-doe-procurement-compliance/flag-overdue-obligation
+    (:target :usa-doe-procurement-compliance/ComplianceObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a compliance obligation as overdue when its deadline has passed without fulfillment, escalating severity if needed."))
+
+  (action :usa-doe-procurement-compliance/sync-country-coordinator
+    (:target :usa-doe-procurement-compliance/CountryCoordinatorLink)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Initiates a composition check between the DOE agency-level catalog and the parent USA country coordinator to confirm no duplicate or conflicting statutes."))
+
+  (action :usa-doe-procurement-compliance/classify-security-clause
+    (:target :usa-doe-procurement-compliance/EnergySecurityClause)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Assigns or updates the security level and contract-type applicability for an energy-sector security clause based on its source 10 CFR part."))
+
+)
