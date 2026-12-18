@@ -1,22 +1,16 @@
-export {
-  classifySecurityClause,
-  flagOverdueObligation,
-  registerContractorUei,
-  syncCountryCoordinator,
-  verifyCitationAgainstEcfr,
-} from './ontology/actions.js';
+export { confirmTaxonomyScheme, recordCrosswalkEdge, registerConceptNode } from './ontology/actions.js';
 export * as $Actions from './ontology/actions.js';
 export {} from './ontology/agents.js';
 export * as $Agents from './ontology/agents.js';
 export { DomainGovernedArtifact } from './ontology/interfaces.js';
 export * as $Interfaces from './ontology/interfaces.js';
 export {
-  CitationVerification,
-  ComplianceObligation,
-  ContractorRegistration,
-  CountryCoordinatorLink,
-  EnergySecurityClause,
-  RegulationCitation,
+  RepositoryAnchor,
+  Iso3166UsaDoeConceptNode,
+  Iso3166UsaDoeCrosswalkEdge,
+  Iso3166UsaDoeReceipt,
+  Iso3166UsaDoeSchemeEntry,
+  BunruiTaikeiScheme,
 } from './ontology/objects.js';
 export * as $Objects from './ontology/objects.js';
 export {} from './ontology/queries.js';
